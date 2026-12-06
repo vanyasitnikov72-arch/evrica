@@ -23,6 +23,7 @@ export class MusicManager {
 
   private unlocked = false;
   private muted = false;
+  private adPaused = false;
   private bgmMuted = false;
   private bgmVolumePercent = 8;
   private epochMuted = false;
@@ -65,11 +66,21 @@ export class MusicManager {
   }
 
   private isBgmSilenced(): boolean {
-    return this.muted || this.bgmMuted || this.bgmVolumePercent <= 0;
+    return this.muted || this.adPaused || this.bgmMuted || this.bgmVolumePercent <= 0;
   }
 
   private isPostcardSilenced(): boolean {
-    return this.muted || this.epochMuted || this.epochVolumePercent <= 0;
+    return this.muted || this.adPaused || this.epochMuted || this.epochVolumePercent <= 0;
+  }
+
+  public pauseForAd(): void {
+    this.adPaused = true;
+    this.pauseAllOnInactive();
+  }
+
+  public resumeAfterAd(): void {
+    this.adPaused = false;
+    this.resumeOnActive();
   }
 
   private handleFirstGesture(): void {

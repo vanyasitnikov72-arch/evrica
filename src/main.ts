@@ -3,6 +3,7 @@ import { EPOCHS_LIST, GameEngine } from './engine/GameEngine';
 import { LocalStorageAdapter } from './storage/StorageAdapter';
 import { SoundEngine } from './audio/SoundEngine';
 import { MusicManager } from './audio/MusicManager';
+import { notifyGameStarted, showFullscreenAd, showRewardedAd } from './sdk/pikabuSdk';
 import { BlueprintIcon, UiIcon } from './ui/icons';
 import { renderDiorama } from './ui/Diorama';
 import { mountAtlasOverlay } from './ui/AtlasTree';
@@ -134,6 +135,16 @@ function isAllAudioMuted(): boolean {
 function syncAudioSystems(): void {
   sound.applySettings(engine.audio);
   music.applySettings(engine.audio);
+}
+
+function pauseAllAudioForAd(): void {
+  sound.pauseForAd();
+  music.pauseForAd();
+}
+
+function resumeAllAudioAfterAd(): void {
+  sound.resumeAfterAd();
+  music.resumeAfterAd();
 }
 
 type AudioChannelKey = 'bgm' | 'epochMusic' | 'craftSfx' | 'uiSfx';
@@ -1764,6 +1775,7 @@ function bindEvents(): void {
     epochPostcardId = null;
     music.stopPostcard();
     render();
+    void showFullscreenAd(pauseAllAudioForAd, resumeAllAudioAfterAd);
   });
 
   document.getElementById('epoch-postcard-backdrop')?.addEventListener('click', (e) => {
@@ -1772,6 +1784,7 @@ function bindEvents(): void {
       epochPostcardId = null;
       music.stopPostcard();
       render();
+      void showFullscreenAd(pauseAllAudioForAd, resumeAllAudioAfterAd);
     }
   });
 
@@ -1800,7 +1813,27 @@ function bindEvents(): void {
     }
   });
 
-  document.getElementById('btn-hint')?.addEventListener('click', () => {
+  document.getElementById('btn-hint')?.addEventListener('click', async () => {
+    if (engine.hintCharges <= 0) {
+      const gotReward = await showRewardedAd(pauseAllAudioForAd, resumeAllAudioAfterAd);
+      if (gotReward) {
+        engine.hintCharges += 1;
+        void engine.persist();
+        sound.playHint();
+        statusKind = 'success';
+        statusText = 'Получена +1 подсказка за просмотр рекламы!';
+        render();
+        scheduleStatusFade(3200);
+        return;
+      }
+      sound.playHint();
+      statusKind = 'fail';
+      statusText = 'Нет зарядов подсказки — выполните Патент!';
+      render();
+      scheduleStatusFade(3000);
+      return;
+    }
+
     const result = engine.useHintCharge();
     sound.playHint();
     if (!result.ok) {
@@ -2097,6 +2130,7 @@ async function bootstrap(): Promise<void> {
         music.stopPostcard();
         sound.playClick();
         render();
+        void showFullscreenAd(pauseAllAudioForAd, resumeAllAudioAfterAd);
       } else if (resetModalOpen) {
         resetModalOpen = false;
         sound.playClick();
@@ -2114,6 +2148,7 @@ async function bootstrap(): Promise<void> {
   });
 
   render();
+  void notifyGameStarted();
 }
 
 void bootstrap();

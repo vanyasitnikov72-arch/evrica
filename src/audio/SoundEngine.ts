@@ -57,6 +57,7 @@ export class SoundEngine {
   private sfxLoading = new Map<SfxKey, Promise<AudioBuffer | null>>();
   private sfxPreloaded = false;
   public muted = false;
+  private adPaused = false;
   private craftMuted = false;
   private craftScale = 0.6;
   private uiMuted = false;
@@ -168,13 +169,27 @@ export class SoundEngine {
     }
   }
 
+  public pauseForAd(): void {
+    this.adPaused = true;
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend();
+    }
+  }
+
+  public resumeAfterAd(): void {
+    this.adPaused = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.muted && !document.hidden) {
+      void this.ctx.resume();
+    }
+  }
+
   private ensureGraph(channel: 'craft' | 'ui' = 'craft'): {
     ctx: AudioContext;
     out: AudioNode;
     rawOut: AudioNode;
     sfxBus: AudioNode;
   } | null {
-    if (this.muted) return null;
+    if (this.muted || this.adPaused) return null;
     if (channel === 'craft' && this.craftMuted) return null;
     if (channel === 'ui' && this.uiMuted) return null;
 
